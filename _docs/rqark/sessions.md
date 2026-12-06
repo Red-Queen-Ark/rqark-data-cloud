@@ -21,10 +21,15 @@
 |---|---|
 | `TUI` | rqark-tui |
 | `AGENT_CLOUD` | rqark-agent-cloud 嘅 chat（web UI 用） |
+| `WEB_EXTENSION` | rqark-browser-extension（瀏覽器側邊欄） |
 | `TASK` | data-cloud claim 自己建，一個 task run 嘅 transcript |
 | `''` | 冇指明來源（舊 client） |
 
-`GET /api/sessions?source=` 可以只取一個來源。client 應該只列自己嘅來源：chat sidebar 用 `AGENT_CLOUD`，所以 `source='TASK'` 嘅 run session 唔會出現喺 chat 清單。
+`DESKTOP` 唔在這個表之內：桌面版沿用 `AGENT_CLOUD` 建立 session，`DESKTOP` 只作為用量統計嘅來源標籤（`POST /api/chat` 的 `source` 欄位），唔會寫入 `sessions`。
+
+`GET /api/sessions?source=` 可以只取一個來源。client 應該只列自己嘅來源：chat sidebar 用 `AGENT_CLOUD`，瀏覽器擴充功能用 `WEB_EXTENSION`，所以 `source='TASK'` 嘅 run session 唔會出現喺 chat 清單。
+
+`source` 由建立 session 嘅一方決定，之後嘅寫入唔會覆寫它。agent-cloud 儲存 session 時沿用資料列本身嘅值，只在資料列冇指明來源時才補上 `AGENT_CLOUD`。
 
 ## session_messages
 
