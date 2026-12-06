@@ -63,7 +63,7 @@ Request（JSON）：`{ "login": str, "password": str }`
 | 項目 | 設計決策 |
 |---|---|
 | 簽名演算法 | `HS256`，key = `SECRET_KEY`（最少 32 bytes，環境變數注入） |
-| Access token 有效期 | 15 分鐘 |
+| Access token 有效期 | 60 分鐘 |
 | Refresh token 有效期 | 720 小時（30 日） |
 | Token 讀取來源 | `Authorization: Bearer <token>` header |
 | JWT subject | `sub` claim 存 user ID |
@@ -87,7 +87,7 @@ JWT payload 入面用 `sub` 存 user UUID（例如 `{"sub": "uuid"}`）。認證
 
 ## 用戶狀態檢查（is_active）
 
-JWT 一旦簽發，內容唔會變。如果認證淨係驗 JWT signature，停用用戶手上嘅 access token 仲有最多 15 分鐘窗口可以照用。以下兩層防護確保停用即時生效：
+JWT 一旦簽發，內容唔會變。如果認證淨係驗 JWT signature，停用用戶手上嘅 access token 仲有最多 60 分鐘窗口可以照用。以下兩層防護確保停用即時生效：
 
 ### 第一層：Access token middleware
 
@@ -107,7 +107,7 @@ JWT 一旦簽發，內容唔會變。如果認證淨係驗 JWT signature，停�
 
 | 只做第一層 | 只做第二層 |
 |---|---|
-| 得一個防線，middleware 有 bug（例如漏掛某條 route、query 出錯時放行）就完全冇擋，access token 一路有效 | 停用前一剎那發出嘅 access token 喺 15 分鐘窗口內照用；15 分鐘後 refresh 換唔到先真正踢走 |
+| 得一個防線，middleware 有 bug（例如漏掛某條 route、query 出錯時放行）就完全冇擋，access token 一路有效 | 停用前一剎那發出嘅 access token 喺 60 分鐘窗口內照用；60 分鐘後 refresh 換唔到先真正踢走 |
 
 兩層一齊做，互相補底。
 

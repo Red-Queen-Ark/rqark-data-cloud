@@ -11,6 +11,7 @@
 | `is_active` | boolean | default true |
 | `is_staff` | boolean | default false，有意保留（暫時未 gate 任何權限） |
 | `is_superuser` | boolean | default false |
+| `last_seen_at` | timestamptz，nullable | 最後一次帶 access token 嘅請求時間，見下文 |
 | `created_at` | datetime (UTC) | |
 | `updated_at` | datetime (UTC) | |
 
@@ -50,6 +51,10 @@
 - **第一個 superuser 冇 API 入口** —— `POST /api/auth/register` 唔收 `is_superuser` 亦唔發 token，`POST /api/users` 本身要 superuser。Cold start 用 CLI 指令（抄 Django `createsuperuser`）直接寫 DB，唔經 API。
 - `username` / `email` 保留原樣大小寫，查詢同 unique 比對照原文（`Boss` 同 `boss` 係兩個唔同帳戶）。
 - `username` / `email` 撞車（包括停用帳戶）回 `409 { "error": { "code": "CONFLICT" } }`。
+
+## Last seen
+
+`last_seen_at` 記錄用戶最後一次帶 access token 發請求嘅時間。middleware 喺認證通過之後推進（被拒嘅請求唔會寫），寫入節流至每五分鐘最多一次，所以一連串請求只係一個 `UPDATE`。呢個寫入唔會動 `updated_at`：在唔在線唔算帳戶資料改動。自加咗呢個欄位以嚟未登入過嘅用戶係 `null`。
 
 ## 停用 / 刪除嘅安全模型
 
