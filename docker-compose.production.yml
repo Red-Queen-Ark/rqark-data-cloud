@@ -33,6 +33,8 @@ services:
       - REDIS_SERVER=redis
     env_file:
       - ./.env
+    volumes:
+      - skills_data:.rqark/cloud/skills
     depends_on:
       - pgsql
       - redis
@@ -45,6 +47,8 @@ volumes:
     name: ${PROJECT_NAME}-db-data
   redis_data:
     name: ${PROJECT_NAME}-redis-data
+  skills_data:
+    name: ${PROJECT_NAME}-skills-data
 
 networks:
   rqark-project:

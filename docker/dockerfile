@@ -18,6 +18,13 @@ FROM alpine:3.21
 
 RUN adduser -D -u 10001 app
 
+# SKILLS_PATH defaults to a relative path, so the working directory is what
+# decides where the compose volume lands. It has to exist and be owned by the
+# runtime uid before the volume is mounted over it, otherwise the mount point is
+# created as root and the server cannot write an archive.
+WORKDIR /app
+RUN mkdir -p /app/.rqark/cloud/skills && chown -R app:app /app/.rqark
+
 COPY --from=builder /out/server /usr/local/bin/server
 COPY --from=builder /out/createsuperuser /usr/local/bin/createsuperuser
 
