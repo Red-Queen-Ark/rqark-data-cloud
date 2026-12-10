@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"rqark-data-cloud/internal/config"
 )
@@ -224,6 +225,27 @@ func TestTheArchiveIsStoredVerbatim(t *testing.T) {
 	}
 	if !bytes.Equal(stored, data) {
 		t.Error("the stored archive is not the one that was written")
+	}
+}
+
+// TestReadSkillArchiveTruncatesAMultiByteDescriptionOnACharacterBoundary
+// covers a description of more than the column width in characters: the cut has
+// to land on a character boundary, or the database refuses the string.
+func TestReadSkillArchiveTruncatesAMultiByteDescriptionOnACharacterBoundary(t *testing.T) {
+	description := strings.Repeat("中", maxSkillDescriptionLen+10)
+	data := buildArchive(t, [][2]string{
+		{"SKILL.md", "---\nname: pdf-forms\ndescription: " + description + "\n---\n"},
+	})
+
+	meta, err := readSkillArchive(data)
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	if count := len([]rune(meta.Description)); count != maxSkillDescriptionLen {
+		t.Errorf("description holds %d characters, want %d", count, maxSkillDescriptionLen)
+	}
+	if !utf8.ValidString(meta.Description) {
+		t.Error("the truncated description is not valid utf-8")
 	}
 }
 

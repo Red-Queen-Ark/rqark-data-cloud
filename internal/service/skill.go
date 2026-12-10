@@ -4,7 +4,6 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
-	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -95,9 +94,15 @@ func UploadSkill(ctx context.Context, uploader uuid.UUID, in UploadSkillInput) (
 	if err := os.MkdirAll(config.SkillsPath, 0o755); err != nil {
 		return nil, err
 	}
-	if err := writeAtomically(path, in.Archive); err != nil {
+
+	// The archive is staged beside its destination and moved into place only
+	// after the row is written, so a failed upload leaves the archive the old row
+	// points at untouched.
+	staged, err := writeTemp(config.SkillsPath, in.Archive)
+	if err != nil {
 		return nil, err
 	}
+	defer os.Remove(staged)
 
 	skill := &repository.Skill{
 		ID:          uuid.New(),
@@ -110,10 +115,15 @@ func UploadSkill(ctx context.Context, uploader uuid.UUID, in UploadSkillInput) (
 	if err := repository.UpsertSkill(ctx, config.DB, skill); err != nil {
 		return nil, err
 	}
+	if err := os.Rename(staged, path); err != nil {
+		return nil, err
+	}
 	return repository.GetSkill(ctx, config.DB, meta.Name)
 }
 
-// DeleteSkill removes one row and its archive.
+// DeleteSkill removes one row and its archive. The row is removed first: it is
+// what a client addresses a skill by, so a file left behind is inert, while a
+// row left behind would advertise an archive that is gone.
 func DeleteSkill(ctx context.Context, name string) error {
 	if err := requireSkillName(name); err != nil {
 		return err
@@ -121,9 +131,7 @@ func DeleteSkill(ctx context.Context, name string) error {
 	if err := repository.DeleteSkill(ctx, config.DB, name); err != nil {
 		return err
 	}
-	if err := os.Remove(SkillArchivePath(name)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
+	_ = os.Remove(SkillArchivePath(name))
 	return nil
 }
 
@@ -210,10 +218,10 @@ func readSkillArchive(data []byte) (*skillMeta, error) {
 		return nil, &SkillArchiveError{Message: "The SKILL.md name must be 1 to 64 characters of lowercase letters, digits and hyphens."}
 	}
 	if len(meta.Description) > maxSkillDescriptionLen {
-		meta.Description = meta.Description[:maxSkillDescriptionLen]
+		meta.Description = truncateRunes(meta.Description, maxSkillDescriptionLen)
 	}
 	if len(meta.Version) > maxSkillVersionLen {
-		meta.Version = meta.Version[:maxSkillVersionLen]
+		meta.Version = truncateRunes(meta.Version, maxSkillVersionLen)
 	}
 	return meta, nil
 }
@@ -272,25 +280,38 @@ func oneLine(text string) string {
 }
 
 // writeAtomically writes a file beside its destination and renames it into
-// place, so a failed upload cannot leave half an archive under a name the row
-// already points at.
+// place, so a failed write cannot leave half an archive under the final name.
 func writeAtomically(path string, data []byte) error {
-	directory := filepath.Dir(path)
-	temporary, err := os.CreateTemp(directory, ".upload-*")
+	staged, err := writeTemp(filepath.Dir(path), data)
 	if err != nil {
 		return err
 	}
+	if err := os.Rename(staged, path); err != nil {
+		os.Remove(staged)
+		return err
+	}
+	return nil
+}
+
+// writeTemp writes data to an unnamed file inside directory and returns its
+// path. The caller moves it into place once the row that names it is written.
+func writeTemp(directory string, data []byte) (string, error) {
+	temporary, err := os.CreateTemp(directory, ".upload-*")
+	if err != nil {
+		return "", err
+	}
 	name := temporary.Name()
-	defer os.Remove(name)
 
 	if _, err := temporary.Write(data); err != nil {
 		temporary.Close()
-		return err
+		os.Remove(name)
+		return "", err
 	}
 	if err := temporary.Close(); err != nil {
-		return err
+		os.Remove(name)
+		return "", err
 	}
-	return os.Rename(name, path)
+	return name, nil
 }
 
 // requireSkillName reports a name that is not on the whitelist.

@@ -78,7 +78,10 @@ func ListSkills(c *gin.Context) {
 	for i := range skills {
 		items = append(items, toSkillDTO(&skills[i]))
 	}
-	c.JSON(http.StatusOK, SkillList{Items: items, CanManage: actor.IsSuperuser})
+	// Writing demands an access token, so a superuser holding only an API key
+	// cannot manage the marketplace and is told so here.
+	_, byAPIKey := middlewares.CurrentAPIKeyID(c)
+	c.JSON(http.StatusOK, SkillList{Items: items, CanManage: actor.IsSuperuser && !byAPIKey})
 }
 
 // UploadSkill stores one skill archive.
@@ -107,6 +110,11 @@ func UploadSkill(c *gin.Context) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxSkillMultipartBytes)
 	file, err := c.FormFile("file")
 	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			utils.Abort(c, utils.PayloadTooLarge, "The archive is larger than the 32 MiB limit.")
+			return
+		}
 		if errors.Is(err, http.ErrMissingFile) {
 			abortBadRequest(c, "A file field named file is required.")
 			return
@@ -127,10 +135,6 @@ func UploadSkill(c *gin.Context) {
 		utils.Abort(c, utils.BadRequest, "The uploaded file cannot be read.")
 		return
 	}
-	if int64(len(data)) > maxSkillMultipartBytes {
-		utils.Abort(c, utils.BadRequest, "The archive is larger than the 32 MiB limit.")
-		return
-	}
 
 	skill, err := service.UploadSkill(c.Request.Context(), actor.ID, service.UploadSkillInput{Archive: data})
 	if err != nil {
@@ -138,7 +142,7 @@ func UploadSkill(c *gin.Context) {
 		return
 	}
 
-	c.Header("Location", "/api/skills/"+skill.Name)
+	c.Header("Location", "/api/skills/"+skill.Name+"/download")
 	c.JSON(http.StatusCreated, toSkillDTO(skill))
 }
 
