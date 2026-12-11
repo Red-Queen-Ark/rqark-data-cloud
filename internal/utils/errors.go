@@ -44,6 +44,9 @@ const (
 	ProviderAmbiguous Code = "PROVIDER_AMBIGUOUS"
 	// LastSuperuser is used when an operation would leave no active superuser.
 	LastSuperuser Code = "LAST_SUPERUSER"
+	// PayloadTooLarge is used when a request body exceeds the bound the endpoint
+	// accepts, so the body was refused before it was read.
+	PayloadTooLarge Code = "PAYLOAD_TOO_LARGE"
 	// BadGateway is used when a provider the service proxies to cannot be
 	// reached, or its api_base is not a usable URL.
 	BadGateway Code = "BAD_GATEWAY"
@@ -65,6 +68,7 @@ var statuses = map[Code]int{
 	AgentAmbiguous:    http.StatusConflict,
 	ProviderAmbiguous: http.StatusConflict,
 	LastSuperuser:     http.StatusConflict,
+	PayloadTooLarge:   http.StatusRequestEntityTooLarge,
 	BadGateway:        http.StatusBadGateway,
 	Internal:          http.StatusInternalServerError,
 }

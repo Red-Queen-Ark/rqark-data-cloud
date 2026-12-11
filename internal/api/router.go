@@ -36,6 +36,7 @@ func APIRouter(r *gin.Engine) {
 	TasksRouter(r)
 	MemoryRouter(r)
 	SopsRouter(r)
+	SkillsRouter(r)
 	TodosRouter(r)
 	ChatRouter(r)
 	UsageRouter(r)
@@ -127,6 +128,8 @@ func abortError(c *gin.Context, err error) {
 		utils.Abort(c, utils.Conflict, "Agent name is already taken.")
 	case errors.Is(err, service.ErrSopSlugTaken):
 		utils.Abort(c, utils.Conflict, "That slug is already taken.")
+	case errors.Is(err, repository.ErrSkillNotFound):
+		utils.Abort(c, utils.NotFound, "Skill not found.")
 	case errors.Is(err, service.ErrProjectNameTaken):
 		utils.Abort(c, utils.Conflict, "Project name is already taken.")
 	case errors.Is(err, service.ErrProjectPathTaken):
@@ -198,7 +201,10 @@ func abortError(c *gin.Context, err error) {
 		var policy *service.PolicyError
 		var validation *service.ValidationError
 		var invalidContent *service.InvalidContentError
+		var archive *service.SkillArchiveError
 		switch {
+		case errors.As(err, &archive):
+			utils.Abort(c, utils.BadRequest, archive.Message)
 		case errors.As(err, &policy):
 			utils.Abort(c, utils.BadRequest, policy.Error())
 		case errors.As(err, &validation):

@@ -801,6 +801,35 @@ definitions:
         example: 1
         type: integer
     type: object
+  api.SkillDTO:
+    properties:
+      created_at:
+        type: string
+      description:
+        example: fill and flatten AcroForm PDFs
+        type: string
+      name:
+        example: pdf-forms
+        type: string
+      size_bytes:
+        example: 4096
+        type: integer
+      updated_at:
+        type: string
+      version:
+        example: 1.0.0
+        type: string
+    type: object
+  api.SkillList:
+    properties:
+      can_manage:
+        example: false
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/api.SkillDTO'
+        type: array
+    type: object
   api.SopDTO:
     properties:
       content:
@@ -3742,6 +3771,152 @@ paths:
       summary: List session messages
       tags:
       - sessions
+  /skills:
+    get:
+      description: 'Returns every skill in the marketplace, ordered by name. The archives
+        are never unpacked here: the description and version were read out of each
+        SKILL.md at upload time. can_manage tells the caller whether it may upload
+        and delete.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.SkillList'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List skills
+      tags:
+      - skills
+    post:
+      consumes:
+      - multipart/form-data
+      description: 'Stores a zip archive as one marketplace skill. The archive is
+        kept as it arrived and is never unpacked: only its central directory is read,
+        to take the name, description and version from its SKILL.md. Uploading a name
+        that already exists replaces the archive and its metadata.'
+      parameters:
+      - description: the skill archive, a zip with a SKILL.md in it
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/api.SkillDTO'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Upload a skill
+      tags:
+      - skills
+  /skills/{name}:
+    delete:
+      description: Removes one marketplace skill and its archive.
+      parameters:
+      - description: skill name
+        in: path
+        name: name
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Delete a skill
+      tags:
+      - skills
+  /skills/{name}/download:
+    get:
+      description: Returns the zip exactly as it was uploaded, as an attachment, so
+        a client can install it without the marketplace ever unpacking it.
+      parameters:
+      - description: skill name
+        in: path
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/zip
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Download a skill archive
+      tags:
+      - skills
   /sops:
     get:
       description: 'Returns the caller''s sops ordered by slug ascending. The page
@@ -5183,6 +5358,8 @@ tags:
   name: sops
 - description: Todo items owned by the authenticated user.
   name: todos
+- description: 'The skill marketplace: uploaded zips every user installs from.'
+  name: skills
 - description: Model calls proxied through a stored provider, so that the provider
     credential never leaves the service.
   name: chat

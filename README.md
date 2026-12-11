@@ -101,6 +101,7 @@ Changing an endpoint or a swagger comment means running `go generate ./...` from
 | `TASK_RUN_TIMEOUT` | `600` | Seconds one task run may take. |
 | `TASK_RUN_TOKEN_BUFFER` | `120` | Added to the timeout to size the run token, so it outlives the run. |
 | `TASK_RUN_STALE_AFTER` | timeout + buffer | Age at which a run still marked running is swept to lost. |
+| `SKILLS_PATH` | `.rqark/cloud/skills` | Directory the marketplace skill archives are written to. Relative, so the compose volume mounts over the same path. |
 
 `EMAIL_BACKEND` defaults to `console` rather than `smtp` on purpose: a checkout that configured nothing would otherwise try `localhost:25` and fail every password reset. With console the link appears in the server log, which is enough for development and an internal trial.
 

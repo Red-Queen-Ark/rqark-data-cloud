@@ -66,6 +66,8 @@ import (
 // @tag.description			Standard operating procedures owned by the authenticated user.
 // @tag.name					todos
 // @tag.description			Todo items owned by the authenticated user.
+// @tag.name					skills
+// @tag.description			The skill marketplace: uploaded zips every user installs from.
 // @tag.name					chat
 // @tag.description			Model calls proxied through a stored provider, so that the provider credential never leaves the service.
 
@@ -75,7 +77,7 @@ import (
 // @description				Bearer <access_token>
 func main() {
 	config.InitDatabase()
-	if err := config.DB.AutoMigrate(&repository.User{}, &repository.Group{}, &repository.UserGroup{}, &repository.Agent{}, &repository.Provider{}, &repository.Project{}, &repository.Session{}, &repository.SessionMessage{}, &repository.APIKey{}, &repository.UserConfig{}, &repository.SystemConfig{}, &repository.ProviderPriority{}, &repository.AgentDefault{}, &repository.Task{}, &repository.TaskRun{}, &repository.Memory{}, &repository.AgentState{}, &repository.Sop{}, &repository.Todo{}, &repository.UsageLog{}); err != nil {
+	if err := config.DB.AutoMigrate(&repository.User{}, &repository.Group{}, &repository.UserGroup{}, &repository.Agent{}, &repository.Provider{}, &repository.Project{}, &repository.Session{}, &repository.SessionMessage{}, &repository.APIKey{}, &repository.UserConfig{}, &repository.SystemConfig{}, &repository.ProviderPriority{}, &repository.AgentDefault{}, &repository.Task{}, &repository.TaskRun{}, &repository.Memory{}, &repository.AgentState{}, &repository.Sop{}, &repository.Todo{}, &repository.Skill{}, &repository.UsageLog{}); err != nil {
 		log.Fatalf("main: automigrate: %v", err)
 	}
 	// AutoMigrate leaves an existing CHECK constraint alone, so the state board's

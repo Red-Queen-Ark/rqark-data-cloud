@@ -53,6 +53,10 @@ var (
 	// TaskRunTokenBuffer is added to TaskRunTimeout to size the run token, so the
 	// token outlives the run it was issued for.
 	TaskRunTokenBuffer time.Duration
+	// SkillsPath is the directory the marketplace archives are written to. It is
+	// relative to the server's working directory, so the compose volume mounts
+	// at the same relative path and the image's WORKDIR decides where that is.
+	SkillsPath string
 )
 
 func init() {
@@ -88,6 +92,8 @@ func init() {
 	// The stale sweep runs on the same clock as the run timeout, so a run is only
 	// swept once it has had its whole allowance plus a grace period.
 	TaskRunStaleAfter = GetEnvDuration("TASK_RUN_STALE_AFTER", TaskRunTimeout+TaskRunTokenBuffer)
+
+	SkillsPath = GetEnv("SKILLS_PATH", ".rqark/cloud/skills")
 }
 
 func GetEnv(key, fallback string) string {
