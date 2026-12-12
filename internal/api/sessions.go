@@ -19,14 +19,15 @@ import (
 // the user it belongs to, and its messages are read from their own endpoint so
 // that a listing does not carry every message of every session.
 type SessionDTO struct {
-	ID        uuid.UUID                    `json:"id" example:"6b1c1f3a-1a1a-4a1a-8a1a-1a1a1a1a1a1a"`
-	Title     string                       `json:"title" example:"Trip planning"`
-	Source    string                       `json:"source" example:"TUI"`
-	ProjectID *uuid.UUID                   `json:"project_id" example:"0f0b7f9a-1a1a-4a1a-8a1a-1a1a1a1a1a1a"`
-	AgentID   *uuid.UUID                   `json:"agent_id" example:"7c2d4e5f-2b2b-4b2b-9b2b-2b2b2b2b2b2b"`
-	PlanItems []repository.SessionPlanItem `json:"plan_items"`
-	CreatedAt time.Time                    `json:"created_at"`
-	UpdatedAt time.Time                    `json:"updated_at"`
+	ID           uuid.UUID                    `json:"id" example:"6b1c1f3a-1a1a-4a1a-8a1a-1a1a1a1a1a1a"`
+	Title        string                       `json:"title" example:"Trip planning"`
+	Source       string                       `json:"source" example:"TUI"`
+	ProjectID    *uuid.UUID                   `json:"project_id" example:"0f0b7f9a-1a1a-4a1a-8a1a-1a1a1a1a1a1a"`
+	AgentID      *uuid.UUID                   `json:"agent_id" example:"7c2d4e5f-2b2b-4b2b-9b2b-2b2b2b2b2b2b"`
+	ProviderName string                       `json:"provider_name" example:"openai"`
+	PlanItems    []repository.SessionPlanItem `json:"plan_items"`
+	CreatedAt    time.Time                    `json:"created_at"`
+	UpdatedAt    time.Time                    `json:"updated_at"`
 }
 
 // SessionMessageDTO is one history entry. Its data is handed back exactly as it
@@ -46,14 +47,16 @@ type SessionMessageDTO struct {
 // from and defaults to the empty string. project_id names one of the caller's
 // projects; omitted or null is a session that works at the volume root.
 // agent_id names the agent the session is talked to with; omitted or null is a
-// session that names no agent.
+// session that names no agent. provider_name names the provider the session
+// resumes on; omitted or empty is a session that names none.
 type CreateSessionRequest struct {
-	UUID      *string                       `json:"uuid" example:"6b1c1f3a-1a1a-4a1a-8a1a-1a1a1a1a1a1a"`
-	Title     *string                       `json:"title" example:"Trip planning"`
-	Source    *string                       `json:"source" example:"TUI"`
-	ProjectID *string                       `json:"project_id" example:"0f0b7f9a-1a1a-4a1a-8a1a-1a1a1a1a1a1a"`
-	AgentID   *string                       `json:"agent_id" example:"7c2d4e5f-2b2b-4b2b-9b2b-2b2b2b2b2b2b"`
-	PlanItems *[]repository.SessionPlanItem `json:"plan_items"`
+	UUID         *string                       `json:"uuid" example:"6b1c1f3a-1a1a-4a1a-8a1a-1a1a1a1a1a1a"`
+	Title        *string                       `json:"title" example:"Trip planning"`
+	Source       *string                       `json:"source" example:"TUI"`
+	ProjectID    *string                       `json:"project_id" example:"0f0b7f9a-1a1a-4a1a-8a1a-1a1a1a1a1a1a"`
+	AgentID      *string                       `json:"agent_id" example:"7c2d4e5f-2b2b-4b2b-9b2b-2b2b2b2b2b2b"`
+	ProviderName *string                       `json:"provider_name" example:"openai"`
+	PlanItems    *[]repository.SessionPlanItem `json:"plan_items"`
 }
 
 // UpdateSessionRequest is the body of PUT /api/sessions/{uuid}. Every field is
@@ -61,12 +64,13 @@ type CreateSessionRequest struct {
 // session's messages wholesale. An explicit null for project_id or agent_id
 // detaches the session from its project or its agent.
 type UpdateSessionRequest struct {
-	Title     *string                       `json:"title"`
-	Source    *string                       `json:"source"`
-	ProjectID *string                       `json:"project_id"`
-	AgentID   *string                       `json:"agent_id"`
-	PlanItems *[]repository.SessionPlanItem `json:"plan_items"`
-	History   *[]map[string]any             `json:"history"`
+	Title        *string                       `json:"title"`
+	Source       *string                       `json:"source"`
+	ProjectID    *string                       `json:"project_id"`
+	AgentID      *string                       `json:"agent_id"`
+	ProviderName *string                       `json:"provider_name"`
+	PlanItems    *[]repository.SessionPlanItem `json:"plan_items"`
+	History      *[]map[string]any             `json:"history"`
 
 	// present holds the keys the body carried. encoding/json decodes an absent
 	// key and an explicit null to the same nil pointer, and the two mean
@@ -108,14 +112,15 @@ func toSessionDTO(session *repository.Session) SessionDTO {
 		planItems = []repository.SessionPlanItem{}
 	}
 	return SessionDTO{
-		ID:        session.ID,
-		Title:     session.Title,
-		Source:    session.Source,
-		ProjectID: session.ProjectID,
-		AgentID:   session.AgentID,
-		PlanItems: planItems,
-		CreatedAt: session.CreatedAt,
-		UpdatedAt: session.UpdatedAt,
+		ID:           session.ID,
+		Title:        session.Title,
+		Source:       session.Source,
+		ProjectID:    session.ProjectID,
+		AgentID:      session.AgentID,
+		ProviderName: session.ProviderName,
+		PlanItems:    planItems,
+		CreatedAt:    session.CreatedAt,
+		UpdatedAt:    session.UpdatedAt,
 	}
 }
 
@@ -238,6 +243,9 @@ func CreateSession(c *gin.Context) {
 		}
 		in.AgentID = &id
 	}
+	if request.ProviderName != nil {
+		in.ProviderName = *request.ProviderName
+	}
 	if request.PlanItems != nil {
 		in.PlanItems = *request.PlanItems
 	}
@@ -339,12 +347,13 @@ func UpdateSession(c *gin.Context) {
 	}
 
 	session, err := service.UpdateSession(c.Request.Context(), actor.ID, id, service.UpdateSessionInput{
-		Title:     request.Title,
-		Source:    request.Source,
-		ProjectID: projectID,
-		AgentID:   agentID,
-		PlanItems: request.PlanItems,
-		History:   request.History,
+		Title:        request.Title,
+		Source:       request.Source,
+		ProjectID:    projectID,
+		AgentID:      agentID,
+		ProviderName: request.ProviderName,
+		PlanItems:    request.PlanItems,
+		History:      request.History,
 	})
 	if err != nil {
 		abortError(c, err)

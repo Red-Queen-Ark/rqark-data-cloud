@@ -36,27 +36,32 @@ var sessionRoles = map[string]bool{
 // names the application the session was uploaded from; an empty string is kept
 // as the column's default. ProjectID names the project the session works in; a
 // nil one is a session at the volume root. AgentID names the agent the session
-// is talked to with; a nil one is a session that names no agent.
+// is talked to with; a nil one is a session that names no agent. ProviderName
+// names the provider the session resumes on; an empty string is a session that
+// names none.
 type CreateSessionInput struct {
-	ID        *uuid.UUID
-	Title     string
-	Source    string
-	ProjectID *uuid.UUID
-	AgentID   *uuid.UUID
-	PlanItems []repository.SessionPlanItem
+	ID           *uuid.UUID
+	Title        string
+	Source       string
+	ProjectID    *uuid.UUID
+	AgentID      *uuid.UUID
+	ProviderName string
+	PlanItems    []repository.SessionPlanItem
 }
 
 // UpdateSessionInput is a partial update: a nil field is left untouched. A
 // non-nil History replaces the session's messages wholesale. ProjectID and
 // AgentID are utils.Optional so an explicit null detaches the session from its
-// project or its agent.
+// project or its agent. ProviderName is a plain pointer: an empty string clears
+// it, an absent one leaves it alone.
 type UpdateSessionInput struct {
-	Title     *string
-	Source    *string
-	ProjectID utils.Optional[uuid.UUID]
-	AgentID   utils.Optional[uuid.UUID]
-	PlanItems *[]repository.SessionPlanItem
-	History   *[]map[string]any
+	Title        *string
+	Source       *string
+	ProjectID    utils.Optional[uuid.UUID]
+	AgentID      utils.Optional[uuid.UUID]
+	ProviderName *string
+	PlanItems    *[]repository.SessionPlanItem
+	History      *[]map[string]any
 }
 
 // CreateSession validates the title and source and stores a session under
@@ -76,15 +81,20 @@ func CreateSession(ctx context.Context, userID uuid.UUID, in CreateSessionInput)
 	if err := checkAgentVisible(ctx, userID, in.AgentID); err != nil {
 		return nil, err
 	}
+	providerName, err := resolveSessionProviderName(ctx, userID, in.ProviderName)
+	if err != nil {
+		return nil, err
+	}
 
 	session := &repository.Session{
-		ID:        uuid.New(),
-		UserID:    userID,
-		Title:     in.Title,
-		Source:    in.Source,
-		ProjectID: in.ProjectID,
-		AgentID:   in.AgentID,
-		PlanItems: in.PlanItems,
+		ID:           uuid.New(),
+		UserID:       userID,
+		Title:        in.Title,
+		Source:       in.Source,
+		ProjectID:    in.ProjectID,
+		AgentID:      in.AgentID,
+		ProviderName: providerName,
+		PlanItems:    in.PlanItems,
 	}
 	if in.ID != nil {
 		session.ID = *in.ID
@@ -120,6 +130,14 @@ func UpdateSession(ctx context.Context, userID, id uuid.UUID, in UpdateSessionIn
 			return nil, err
 		}
 	}
+	var providerName *string
+	if in.ProviderName != nil {
+		resolved, err := resolveSessionProviderName(ctx, userID, *in.ProviderName)
+		if err != nil {
+			return nil, err
+		}
+		providerName = &resolved
+	}
 
 	var messages []repository.SessionMessage
 	if in.History != nil {
@@ -148,6 +166,9 @@ func UpdateSession(ctx context.Context, userID, id uuid.UUID, in UpdateSessionIn
 		}
 		if in.AgentID.Set {
 			stored.AgentID = in.AgentID.Value
+		}
+		if providerName != nil {
+			stored.ProviderName = *providerName
 		}
 		if in.PlanItems != nil {
 			stored.PlanItems = *in.PlanItems
@@ -291,4 +312,30 @@ func checkAgentVisible(ctx context.Context, userID uuid.UUID, agentID *uuid.UUID
 		return err
 	}
 	return nil
+}
+
+// resolveSessionProviderName turns the provider label a caller sends into the
+// one to store. An empty name is accepted: it is a session that names no
+// provider. A non-empty one must resolve to a provider the caller may use, and
+// it is written back by the label the listing shows — the provider's own name,
+// or its model_name when it carries none — so the stored value is exactly what a
+// resume will be handed back to the picker.
+func resolveSessionProviderName(ctx context.Context, userID uuid.UUID, name string) (string, error) {
+	if name == "" {
+		return "", nil
+	}
+	if len(name) > maxProviderNameLen {
+		return "", &ValidationError{Message: "provider_name is too long."}
+	}
+	provider, err := repository.FindProviderNamed(ctx, config.DB, userID, name)
+	if err != nil {
+		if errors.Is(err, repository.ErrProviderNotFound) || errors.Is(err, repository.ErrProviderAmbiguous) {
+			return "", &ValidationError{Message: "provider_name does not name a provider you can use."}
+		}
+		return "", err
+	}
+	if provider.Name != "" {
+		return provider.Name, nil
+	}
+	return provider.ModelName, nil
 }

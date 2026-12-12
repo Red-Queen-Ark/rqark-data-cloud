@@ -9,6 +9,7 @@
 | `title` | string(255) | 預設 `''`，由 app 的 `gen_title` 以 LLM 生成（prompt 限 8 words） |
 | `source` | string(32) | 預設 `''`，表示由哪個應用程式上傳 |
 | `project_id` | UUID | FK → `projects.id`，`ON DELETE SET NULL`，index，nullable；`NULL` 表示在 volume 根目錄工作 |
+| `provider_name` | string(255) | 預設 `''`，session 最後一次對話所用的 provider 標籤，亦即 resume 時的 model；soft reference，寫入時按名解析，無 FK；`''` 表示未指明 |
 | `plan_items` | jsonb | 預設 `'[]'`，`[{ "id": str, "content": str, "status": str }]` |
 | `created_at` | datetime (UTC) | |
 | `updated_at` | datetime (UTC) | |
@@ -65,15 +66,15 @@ PK 為 `(session_id, seq)`。僅 `role` 與 `created_at` 抽出為 column（便�
 | Method | Path | Request body | 說明 |
 |---|---|---|---|
 | GET | `/api/sessions` | — | 列出自身的 session metadata（**不含** messages），回傳 array，`updated_at` 由新至舊；`?source=` 只取一個來源，`?project_id=` 只取一個 project |
-| POST | `/api/sessions` | `{ "uuid"?: str, "title"?: str, "source"?: str, "project_id"?: str, "plan_items"?: [...] }` | 建立 session，回傳 `201` 與 `Location`；`project_id` 必須為自身的 project |
+| POST | `/api/sessions` | `{ "uuid"?: str, "title"?: str, "source"?: str, "project_id"?: str, "provider_name"?: str, "plan_items"?: [...] }` | 建立 session，回傳 `201` 與 `Location`；`project_id` 必須為自身的 project |
 | GET | `/api/sessions/{uuid}` | — | 取得 session metadata（**不含** messages） |
-| PUT | `/api/sessions/{uuid}` | `{ "title"?: str, "source"?: str, "project_id"?: str\|null, "plan_items"?: [...], "history"?: [message] }`，未帶入的欄位不變更 | 更新 session；帶 `history` 則整批覆寫 messages；`project_id` 帶 `null` 則解除綁定 |
+| PUT | `/api/sessions/{uuid}` | `{ "title"?: str, "source"?: str, "project_id"?: str\|null, "provider_name"?: str, "plan_items"?: [...], "history"?: [message] }`，未帶入的欄位不變更 | 更新 session；帶 `history` 則整批覆寫 messages；`project_id` 帶 `null` 則解除綁定 |
 | DELETE | `/api/sessions/{uuid}` | — | 連同 messages 一併刪除，回傳 `204` |
 | GET | `/api/sessions/{uuid}/messages` | — | 回傳 array，`seq` 升序 |
 
 全部需要 `Authorization: Bearer <access_token>`，亦接受 `rqark-` API key（與 `/api/agents`、`/api/providers` 一致：app 即以 key 同步 session 數據）。
 
-`sessions` 系列的回應為 row 去掉 `user_id`（`id`、`title`、`source`、`project_id`、`plan_items`、`created_at`、`updated_at`），不含 `history`；`/messages` 每項為 `{ "seq": int, "role": str, "data": object, "created_at": str|null }`。
+`sessions` 系列的回應為 row 去掉 `user_id`（`id`、`title`、`source`、`project_id`、`agent_id`、`provider_name`、`plan_items`、`created_at`、`updated_at`），不含 `history`；`/messages` 每項為 `{ "seq": int, "role": str, "data": object, "created_at": str|null }`。
 
 兩個 list 均**不分頁**，直接回傳 array（與 `/api/agents`、`/api/providers` 一致）。理由與 agents 相同：此類資料供 app 作為「雲端版本地檔」同步使用，`JSONLStorage.load()` 本身即一次讀取所有 session 與整條 history，分頁對 app 無用；管理向清單（`api-keys` / `users` / `groups`）才使用 `Page` envelope。
 
