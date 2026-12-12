@@ -312,6 +312,9 @@ definitions:
       project_id:
         example: 0f0b7f9a-1a1a-4a1a-8a1a-1a1a1a1a1a1a
         type: string
+      provider_name:
+        example: openai
+        type: string
       source:
         example: TUI
         type: string
@@ -766,6 +769,9 @@ definitions:
       project_id:
         example: 0f0b7f9a-1a1a-4a1a-8a1a-1a1a1a1a1a1a
         type: string
+      provider_name:
+        example: openai
+        type: string
       source:
         example: TUI
         type: string
@@ -1083,6 +1089,8 @@ definitions:
         type: array
       project_id:
         type: string
+      provider_name:
+        type: string
       source:
         type: string
       title:
@@ -1330,6 +1338,7 @@ definitions:
     - AGENT_AMBIGUOUS
     - PROVIDER_AMBIGUOUS
     - LAST_SUPERUSER
+    - PAYLOAD_TOO_LARGE
     - BAD_GATEWAY
     - INTERNAL
     type: string
@@ -1346,6 +1355,7 @@ definitions:
     - AgentAmbiguous
     - ProviderAmbiguous
     - LastSuperuser
+    - PayloadTooLarge
     - BadGateway
     - Internal
   utils.Error:

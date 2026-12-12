@@ -6134,6 +6134,10 @@ const docTemplate = `{
                     "type": "string",
                     "example": "0f0b7f9a-1a1a-4a1a-8a1a-1a1a1a1a1a1a"
                 },
+                "provider_name": {
+                    "type": "string",
+                    "example": "openai"
+                },
                 "source": {
                     "type": "string",
                     "example": "TUI"
@@ -6763,6 +6767,10 @@ const docTemplate = `{
                     "type": "string",
                     "example": "0f0b7f9a-1a1a-4a1a-8a1a-1a1a1a1a1a1a"
                 },
+                "provider_name": {
+                    "type": "string",
+                    "example": "openai"
+                },
                 "source": {
                     "type": "string",
                     "example": "TUI"
@@ -7220,6 +7228,9 @@ const docTemplate = `{
                 "project_id": {
                     "type": "string"
                 },
+                "provider_name": {
+                    "type": "string"
+                },
                 "source": {
                     "type": "string"
                 },
@@ -7552,6 +7563,7 @@ const docTemplate = `{
                 "AGENT_AMBIGUOUS",
                 "PROVIDER_AMBIGUOUS",
                 "LAST_SUPERUSER",
+                "PAYLOAD_TOO_LARGE",
                 "BAD_GATEWAY",
                 "INTERNAL"
             ],
@@ -7568,6 +7580,7 @@ const docTemplate = `{
                 "AgentAmbiguous",
                 "ProviderAmbiguous",
                 "LastSuperuser",
+                "PayloadTooLarge",
                 "BadGateway",
                 "Internal"
             ]

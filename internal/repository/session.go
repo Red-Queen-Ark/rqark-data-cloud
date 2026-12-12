@@ -38,16 +38,24 @@ type SessionPlanItem struct {
 // session whose client never said, which is every session created before the
 // column existed. Deleting the agent clears the column rather than the session:
 // the conversation survives the agent it was held with.
+//
+// ProviderName is the label of the provider the session was last talked to
+// with, and so the model it resumes on. It is a soft reference, the same way a
+// task names its provider: it is checked against what the user may use when it
+// is written, and resolved again by name when the session is resumed, so no id
+// or foreign key is kept. The empty string is a session that names no provider,
+// which is every session created before the column existed.
 type Session struct {
-	ID        uuid.UUID         `gorm:"type:uuid;primaryKey"`
-	UserID    uuid.UUID         `gorm:"type:uuid;not null;index"`
-	Title     string            `gorm:"type:varchar(255);not null;default:''"`
-	Source    string            `gorm:"type:varchar(32);not null;default:''"`
-	ProjectID *uuid.UUID        `gorm:"type:uuid;index"`
-	AgentID   *uuid.UUID        `gorm:"type:uuid;index"`
-	PlanItems []SessionPlanItem `gorm:"serializer:json;type:jsonb;not null;default:'[]'"`
-	CreatedAt time.Time         `gorm:"not null"`
-	UpdatedAt time.Time         `gorm:"not null"`
+	ID           uuid.UUID         `gorm:"type:uuid;primaryKey"`
+	UserID       uuid.UUID         `gorm:"type:uuid;not null;index"`
+	Title        string            `gorm:"type:varchar(255);not null;default:''"`
+	Source       string            `gorm:"type:varchar(32);not null;default:''"`
+	ProjectID    *uuid.UUID        `gorm:"type:uuid;index"`
+	AgentID      *uuid.UUID        `gorm:"type:uuid;index"`
+	ProviderName string            `gorm:"type:varchar(255);not null;default:''"`
+	PlanItems    []SessionPlanItem `gorm:"serializer:json;type:jsonb;not null;default:'[]'"`
+	CreatedAt    time.Time         `gorm:"not null"`
+	UpdatedAt    time.Time         `gorm:"not null"`
 
 	// User only exists to tie user_id to users.id with a foreign key. It is
 	// never loaded or written through this struct.
