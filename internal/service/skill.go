@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -135,12 +136,18 @@ func DeleteSkill(ctx context.Context, name string) error {
 	return nil
 }
 
-// ReadSkillArchive returns the archive of one skill, ready to be served.
+// ReadSkillArchive returns the archive of one skill, ready to be served. A
+// missing file is reported as ErrSkillArchiveMissing rather than a bare
+// os.ErrNotExist, so the handler answers 404 instead of 500.
 func ReadSkillArchive(name string) ([]byte, error) {
 	if err := requireSkillName(name); err != nil {
 		return nil, err
 	}
-	return os.ReadFile(SkillArchivePath(name))
+	data, err := os.ReadFile(SkillArchivePath(name))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, ErrSkillArchiveMissing
+	}
+	return data, err
 }
 
 // skillMeta is what an archive says about itself.

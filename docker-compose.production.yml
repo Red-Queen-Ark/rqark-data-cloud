@@ -34,7 +34,7 @@ services:
     env_file:
       - ./.env
     volumes:
-      - skills_data:.rqark/cloud/skills
+      - skills_data:/app/.rqark/cloud/skills
     depends_on:
       - pgsql
       - redis

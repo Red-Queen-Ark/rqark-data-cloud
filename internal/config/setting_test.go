@@ -1,6 +1,8 @@
 package config
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -31,6 +33,29 @@ func TestGetEnvDuration(t *testing.T) {
 				t.Errorf("GetEnvDuration(%q) = %s, want %s", value, got, want)
 			}
 		})
+	}
+}
+
+// TestSkillsPathIsSettledToAnAbsolutePath covers the join the download route
+// depends on: a relative SKILLS_PATH is resolved once at startup, so the file
+// the server writes and the directory the compose volume mounts are the same.
+func TestSkillsPathIsSettledToAnAbsolutePath(t *testing.T) {
+	if !filepath.IsAbs(SkillsPath) {
+		t.Fatalf("SkillsPath = %q, want an absolute path", SkillsPath)
+	}
+	if got, want := filepath.Base(SkillsPath), "skills"; got != want {
+		t.Errorf("SkillsPath ends in %q, want %q", got, want)
+	}
+
+	working, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("working directory: %v", err)
+	}
+	if got, want := absolutePath(".rqark/cloud/skills"), filepath.Join(working, ".rqark/cloud/skills"); got != want {
+		t.Errorf("absolutePath = %q, want %q", got, want)
+	}
+	if got := absolutePath("/srv/skills"); got != "/srv/skills" {
+		t.Errorf("an absolute path was rewritten to %q", got)
 	}
 }
 

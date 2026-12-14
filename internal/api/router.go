@@ -130,6 +130,8 @@ func abortError(c *gin.Context, err error) {
 		utils.Abort(c, utils.Conflict, "That slug is already taken.")
 	case errors.Is(err, repository.ErrSkillNotFound):
 		utils.Abort(c, utils.NotFound, "Skill not found.")
+	case errors.Is(err, service.ErrSkillArchiveMissing):
+		utils.Abort(c, utils.NotFound, "The archive of this skill is missing.")
 	case errors.Is(err, service.ErrProjectNameTaken):
 		utils.Abort(c, utils.Conflict, "Project name is already taken.")
 	case errors.Is(err, service.ErrProjectPathTaken):
