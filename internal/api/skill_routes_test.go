@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"rqark-data-cloud/internal/repository"
+	"rqark-data-cloud/internal/service"
 )
 
 // skillsRouterWithRoutes builds a router carrying the marketplace routes with no
@@ -115,6 +116,24 @@ func TestUploadSkillRejectsAnArchiveThatIsNotAZip(t *testing.T) {
 	}
 	if !bytes.Contains(recorder.Body.Bytes(), []byte("not a zip")) {
 		t.Errorf("body = %q, want the zip complaint", recorder.Body.String())
+	}
+}
+
+// TestAMissingArchiveAnswers404 covers the mapping: a skill whose file is gone
+// is a missing resource, not a server fault, so the client is told to stop
+// retrying instead of seeing the generic internal error.
+func TestAMissingArchiveAnswers404(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	recorder := httptest.NewRecorder()
+	context, _ := gin.CreateTestContext(recorder)
+
+	abortError(context, service.ErrSkillArchiveMissing)
+
+	if recorder.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", recorder.Code)
+	}
+	if !bytes.Contains(recorder.Body.Bytes(), []byte("NOT_FOUND")) {
+		t.Errorf("body = %q, want the NOT_FOUND code", recorder.Body.String())
 	}
 }
 

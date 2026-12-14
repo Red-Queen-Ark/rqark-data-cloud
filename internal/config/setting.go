@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"path/filepath"
 	"strconv"
 	"time"
 
@@ -54,8 +55,9 @@ var (
 	// token outlives the run it was issued for.
 	TaskRunTokenBuffer time.Duration
 	// SkillsPath is the directory the marketplace archives are written to. It is
-	// relative to the server's working directory, so the compose volume mounts
-	// at the same relative path and the image's WORKDIR decides where that is.
+	// resolved against the server's working directory, so a relative default
+	// lands where the image's WORKDIR points and the compose volume can mount
+	// the absolute result.
 	SkillsPath string
 )
 
@@ -93,7 +95,20 @@ func init() {
 	// swept once it has had its whole allowance plus a grace period.
 	TaskRunStaleAfter = GetEnvDuration("TASK_RUN_STALE_AFTER", TaskRunTimeout+TaskRunTokenBuffer)
 
-	SkillsPath = GetEnv("SKILLS_PATH", ".rqark/cloud/skills")
+	SkillsPath = absolutePath(GetEnv("SKILLS_PATH", ".rqark/cloud/skills"))
+}
+
+// absolutePath resolves a configured directory against the working directory.
+// The process writes archives and the compose volume mounts the same place, so
+// the path is settled once here rather than joined differently in each caller:
+// a relative SKILLS_PATH would otherwise put the archive somewhere the mount
+// does not reach, and the row would advertise a file that cannot be served.
+func absolutePath(path string) string {
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return path
+	}
+	return absolute
 }
 
 func GetEnv(key, fallback string) string {

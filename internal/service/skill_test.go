@@ -228,6 +228,37 @@ func TestTheArchiveIsStoredVerbatim(t *testing.T) {
 	}
 }
 
+// TestReadSkillArchiveReportsAMissingFileAsGone covers a row that outlives
+// its archive: the handler has to answer 404, not 500, and doing that depends
+// on this error rather than on the bare os.ErrNotExist that ReadFile returns.
+func TestReadSkillArchiveReportsAMissingFileAsGone(t *testing.T) {
+	withSkillsPath(t, t.TempDir())
+
+	_, err := ReadSkillArchive("pdf-forms")
+	if !errors.Is(err, ErrSkillArchiveMissing) {
+		t.Fatalf("err = %v, want ErrSkillArchiveMissing", err)
+	}
+}
+
+// TestReadSkillArchiveReturnsTheStoredBytes covers the happy path the download
+// route depends on.
+func TestReadSkillArchiveReturnsTheStoredBytes(t *testing.T) {
+	withSkillsPath(t, t.TempDir())
+
+	data := buildArchive(t, [][2]string{{"SKILL.md", goodManifest}})
+	if err := writeAtomically(SkillArchivePath("pdf-forms"), data); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+
+	stored, err := ReadSkillArchive("pdf-forms")
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	if !bytes.Equal(stored, data) {
+		t.Error("the archive read back is not the one that was written")
+	}
+}
+
 // TestReadSkillArchiveTruncatesAMultiByteDescriptionOnACharacterBoundary
 // covers a description of more than the column width in characters: the cut has
 // to land on a character boundary, or the database refuses the string.

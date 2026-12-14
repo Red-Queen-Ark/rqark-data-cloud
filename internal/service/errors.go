@@ -35,6 +35,9 @@ var (
 	// ErrProjectPathTaken is returned when a write would duplicate the path of a
 	// project already owned by the same user.
 	ErrProjectPathTaken = errors.New("service: project path already taken")
+	// ErrSkillArchiveMissing is returned when a skill row survives its archive:
+	// the file is not under SKILLS_PATH, so there is nothing to serve.
+	ErrSkillArchiveMissing = errors.New("service: skill archive is missing")
 	// ErrTaskAgentAmbiguous is returned when a task names an agent that more
 	// than one agent the user may use carries, so the name alone does not say
 	// which one to run.
