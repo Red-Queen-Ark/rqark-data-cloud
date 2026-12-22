@@ -238,25 +238,13 @@ Read once at startup from process environment, falling back to `.env` via `godot
 - Commit/PR/branch/version/release conventions in `CONTRIBUTING.md`; `.gitea/PULL_REQUEST_TEMPLATE.md` and `.github` workflow present.
 - Comments are written in English (not Chinese) per `AGENTS.md`.
 
-## 9. Future Considerations / Roadmap
-
-The repository contains no explicit roadmap document. Facts observable in the code/docs that indicate direction:
-
-- `usage_logs` uses composite primary key `(id, created_at)` explicitly so the table can later be range-partitioned on `created_at` without changing the primary key (`_docs/rqark/usage.md`).
-- `usage_logs` has no foreign keys by design, so rows outlive sessions/agents/providers they reference.
-- `providers.vendor` stores a catalog id of a known upstream, with custom endpoints represented as NULL, leaving room for a provider catalogue.
-- `agent_state` carries a content ceiling re-applied by a dedicated migration, suggesting evolving state-board limits.
-- The task scheduler intentionally rejects descriptor cron syntax (`@daily`, `@every`) and sub-minute intervals; second-granularity scheduling is not supported.
-- `skills` marketplace archives are stored on disk under a volume mount, suggesting possible future object storage or CDN if it grows.
-- No roadmap items, milestones, or monitoring plans are stated in the repo (TBD).
-
-## 10. Project Identification
+## 9. Project Identification
 
 - **Project Name**: rqark-data-cloud (RQArk Ecology System — data cloud / identity and storage service)
 - **Primary Contact/Team**: RedQueenArk (per `LICENSE`); individual maintainers TBD
 - **License**: MIT
 
-## 11. Glossary / Acronyms
+## 10. Glossary / Acronyms
 
 | Term | Meaning |
 | --- | --- |
