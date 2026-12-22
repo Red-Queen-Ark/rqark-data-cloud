@@ -1,6 +1,6 @@
 # Architecture Overview
 
-`rqark-data-cloud` is the identity and storage service of the RQArk Ecology System: it owns accounts, groups, API keys, and the per-account data every rqark application keeps — agents, providers, sessions, projects, tasks, todos, memory, SOPs, skills and usage. It is a single Go HTTP service that fronts a Postgres database and a Redis instance, and it is the only place in the ecosystem that holds passwords and provider credentials.
+`rqark-data-cloud` is the identity and storage service of the RQArk Ecology System: it owns accounts, groups, API keys, and the per-account data every rqark application keeps - agents, providers, sessions, projects, tasks, todos, memory, SOPs, skills and usage. It is a single Go HTTP service that fronts a Postgres database and a Redis instance, and it is the only place in the ecosystem that holds passwords and provider credentials.
 
 ## 1. Project Structure
 
@@ -159,8 +159,8 @@ Connection: DSN built from `POSTGRES_*`, `TimeZone=UTC`, `sslmode=disable` (as c
 
 ### Redis (Redis in compose)
 
-- Refresh tokens: `auth:rt:<sha256(token)>` → user id, TTL 720h, consumed with `GETDEL` on refresh.
-- Password reset tokens: `auth:reset:<sha256(token)>` → user id (TTL 1h), plus `auth:reset:user:<user_id>` → token hash so at most one reset token exists per user.
+- Refresh tokens: `auth:rt:<sha256(token)>` -> user id, TTL 720h, consumed with `GETDEL` on refresh.
+- Password reset tokens: `auth:reset:<sha256(token)>` -> user id (TTL 1h), plus `auth:reset:user:<user_id>` -> token hash so at most one reset token exists per user.
 
 ### Filesystem
 
@@ -175,10 +175,10 @@ Connection: DSN built from `POSTGRES_*`, `TimeZone=UTC`, `sslmode=disable` (as c
 
 ## 6. Deployment & Infrastructure
 
-- **Runtime image**: `docker/dockerfile` — multi-stage: Go builder image with `CGO_ENABLED=0`, static binaries with `-trimpath -ldflags="-s -w"`, version injected into `rqark-data-cloud/internal/version.Version`; runtime `alpine`, user `app` (uid 10001), workdir `/app`, exposes `7302`, entrypoint `server`.
+- **Runtime image**: `docker/dockerfile` - multi-stage: Go builder image with `CGO_ENABLED=0`, static binaries with `-trimpath -ldflags="-s -w"`, version injected into `rqark-data-cloud/internal/version.Version`; runtime `alpine`, user `app` (uid 10001), workdir `/app`, exposes `7302`, entrypoint `server`.
 - **Local compose** (`docker-compose.yml`): `pgsql`, `redis`, `server`; ports bound to `127.0.0.1` (`5432`, `6379`, `${PORT}`); named volumes `db_data`, `redis_data`, `skills_data`.
-- **Production compose** (`docker-compose.production.yml`): same three services joined to the external `rqark-project` network under service names `pgsql`, `redis`, `server`; no ports published — a reverse proxy in front decides the public address. Network created once with `docker network create rqark-project`. `VERSION` build arg defaults to `dev`.
-- **CI/CD**: `.github/workflows/release.yml` — triggered on `v*` tags (and manual dispatch, but the job only runs for `refs/tags/v*`). Builds multi-arch (`linux/amd64`, `linux/arm64`) images with Buildx, pushes by digest, then creates a manifest list tagged `X.Y.Z` and `X.Y` on **GitHub Container Registry** (`ghcr.io/<repo>`). `VERSION=<tag>` is passed so `/api/version` reports the tag. There is no CI test workflow; checks run locally.
+- **Production compose** (`docker-compose.production.yml`): same three services joined to the external `rqark-project` network under service names `pgsql`, `redis`, `server`; no ports published - a reverse proxy in front decides the public address. Network created once with `docker network create rqark-project`. `VERSION` build arg defaults to `dev`.
+- **CI/CD**: `.github/workflows/release.yml` - triggered on `v*` tags (and manual dispatch, but the job only runs for `refs/tags/v*`). Builds multi-arch (`linux/amd64`, `linux/arm64`) images with Buildx, pushes by digest, then creates a manifest list tagged `X.Y.Z` and `X.Y` on **GitHub Container Registry** (`ghcr.io/<repo>`). `VERSION=<tag>` is passed so `/api/version` reports the tag. There is no CI test workflow; checks run locally.
 - **Cloud provider / hosting**: TBD (repository does not name a hosting provider). Git remote is `https://gitea.carhyme.top/RedQueenArk/rqark-data-cloud.git`.
 - **Monitoring**: No dedicated monitoring/observability infrastructure in the repo. Health endpoints: `GET /api/ping` (always `pong`, does not touch Postgres or Redis) and `GET /api/version`. Errors and mail are logged via standard `log` output. A reverse proxy is expected to sit in front (and the chat proxy emits `: keepalive` SSE comments to survive proxy timeouts).
 
@@ -216,7 +216,7 @@ Connection: DSN built from `POSTGRES_*`, `TimeZone=UTC`, `sslmode=disable` (as c
 ## 8. Development & Testing Environment
 
 ### Local setup
-1. `docker compose up -d` — starts Postgres, Redis and the server on `127.0.0.1:7302`; `.env` is used as the default configuration.
+1. `docker compose up -d` - starts Postgres, Redis and the server on `127.0.0.1:7302`; `.env` is used as the default configuration.
 2. Host alternative: start Postgres and Redis, then `go run ./cmd/server` (`.env` points at `localhost`).
 3. Bootstrap first account: `docker compose exec server createsuperuser`.
 4. API docs: `http://localhost:7302/swagger/index.html`.
@@ -240,7 +240,7 @@ Read once at startup from process environment, falling back to `.env` via `godot
 
 ## 9. Project Identification
 
-- **Project Name**: rqark-data-cloud (RQArk Ecology System — data cloud / identity and storage service)
+- **Project Name**: rqark-data-cloud (RQArk Ecology System - data cloud / identity and storage service)
 - **Primary Contact/Team**: RedQueenArk (per `LICENSE`); individual maintainers TBD
 - **License**: MIT
 
@@ -248,20 +248,20 @@ Read once at startup from process environment, falling back to `.env` via `godot
 
 | Term | Meaning |
 | --- | --- |
-| RQArk | Red Queen Ark — the ecology system this service belongs to |
+| RQArk | Red Queen Ark - the ecology system this service belongs to |
 | rqark-core | Stateless Python agent engine library |
 | rqark-app | Stateful engine on top of rqark-core; its cloud client is the reference caller of this service |
 | rqark-agent-cloud | Agent runtime service (chat WebSocket, ASR, voice); runs the claimed task runs |
 | rqark-task | Worker that runs scheduled agent tasks 24/7 |
 | rqark-data-cloud | This repository: identity and storage service |
-| DTO | Data Transfer Object — the JSON shape an endpoint returns |
+| DTO | Data Transfer Object - the JSON shape an endpoint returns |
 | JWT | JSON Web Token, here HS256-signed access tokens |
 | HS256 | HMAC-SHA256 JWT signing algorithm |
 | API key | `rqark-` prefixed user credential, stored only as an HMAC hash |
 | Run token | Short-lived JWT (scope `run`) bound to one task, session and run |
 | SOP | Standard Operating Procedure |
-| Service layer | `internal/service` — where rules and authorization decisions live |
-| Repository layer | `internal/repository` — GORM models and queries |
+| Service layer | `internal/service` - where rules and authorization decisions live |
+| Repository layer | `internal/repository` - GORM models and queries |
 | Middleware | Gin request guard (auth, superuser, internal token) |
 | automigrate | GORM `AutoMigrate` run at server startup to create/update tables |
 | SKILLS_PATH | Filesystem directory holding skill marketplace `.zip` archives |
