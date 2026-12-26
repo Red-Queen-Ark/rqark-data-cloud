@@ -88,7 +88,7 @@ Route groups:
 | `/api/ping`, `/api/version`, `/api/system/config` | none | Public health/config/version |
 | `/api/swagger.json`, `/api/swagger.yml`, `/swagger/*` | none | OpenAPI spec and UI |
 | `/api/auth/*` | none | login, refresh, register, forgot-password, reset-password |
-| `/api/agents`, `/api/providers`, `/api/sessions`, `/api/projects`, `/api/tasks`, `/api/todos`, `/api/memory`, `/api/sops`, `/api/skills` (read/download), `/api/chat`, `/api/user-config`, `/api/agent-defaults`, `/api/usage`, `/api/groups` (read) | bearer token or API key | User data |
+| `/api/agents`, `/api/providers`, `/api/sessions`, `/api/projects`, `/api/tasks`, `/api/todos`, `/api/memory`, `/api/sops`, `/api/skills` (read/download), `/api/chat`, `/api/user-config`, `/api/agent-defaults`, `/api/usage`, `/api/devices`, `/api/groups` (read) | bearer token or API key | User data |
 | `/api/users/me*` | bearer token or API key | Self-service |
 | `/api/users` (admin), `/api/groups` (write), `/api/api-keys`, `/api/system-config` (write), `/api/skills` (upload/delete) | bearer token only (+ superuser where noted) | Admin/management |
 | `/api/internal/tasks/claim`, `/api/internal/tasks/:task_uuid/runs/:run_uuid` | `X-Internal-Token` | Excluded from swagger |
@@ -146,6 +146,7 @@ Single database, all tables auto-migrated by GORM at server start:
 | `sessions`, `session_messages` | `repository/session.go`, `session_message.go` | Conversation sessions and transcripts |
 | `tasks`, `task_runs` | `repository/task.go`, `task_run.go` | Scheduled tasks (`at`/`every`/`cron`, `next_run_at`, `run_now_requested_at`) and their runs |
 | `todo_items` | `repository/todo.go` | Per-user flat todo list |
+| `devices` | `repository/device.go` | Per-user devices, unique `(user_id, device_id)`, `last_seen_at` touched by the `X-Rqark-Device` middleware |
 | `memory` | `repository/memory.go` | Memory records including expiring event rows |
 | `sops` | `repository/sop.go` | Standard operating procedures, slug-addressed |
 | `skills` | `repository/skill.go` | Skill marketplace metadata |

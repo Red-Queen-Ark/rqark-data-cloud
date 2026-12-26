@@ -18,6 +18,7 @@ import (
 
 // APIRouter registers every route of the service.
 func APIRouter(r *gin.Engine) {
+	r.Use(middlewares.Device(RecordDeviceSeen))
 	PingRouter(r)
 	VersionRouter(r)
 	SwaggerRouter(r)
@@ -40,6 +41,7 @@ func APIRouter(r *gin.Engine) {
 	TodosRouter(r)
 	ChatRouter(r)
 	UsageRouter(r)
+	DevicesRouter(r)
 	// The internal routes live in their own package so that swag, which walks
 	// this one, never pulls them into the public specification.
 	internalapi.Router(r, config.InternalToken)
@@ -72,6 +74,13 @@ func AuthenticateAPIKey(ctx context.Context, raw string) (*repository.User, uuid
 // admin user listing can show how recently each account was in use.
 func RecordLastSeen(ctx context.Context, id uuid.UUID) error {
 	return repository.TouchLastSeen(ctx, config.DB, id)
+}
+
+// RecordDeviceSeen advances the device's last_seen_at. It is the hook the
+// device middleware calls for a request that named a device and authenticated
+// as a person.
+func RecordDeviceSeen(ctx context.Context, userID, deviceID uuid.UUID) error {
+	return repository.TouchDeviceLastSeen(ctx, config.DB, userID, deviceID)
 }
 
 // authRequired guards a route with bearer authentication.
@@ -184,6 +193,8 @@ func abortError(c *gin.Context, err error) {
 		utils.Abort(c, utils.NotFound, "Agent default not found.")
 	case errors.Is(err, repository.ErrTodoNotFound):
 		utils.Abort(c, utils.NotFound, "Todo not found.")
+	case errors.Is(err, repository.ErrDeviceNotFound):
+		utils.Abort(c, utils.NotFound, "Device not found.")
 	case errors.Is(err, repository.ErrProjectNotFound):
 		utils.Abort(c, utils.NotFound, "Project not found.")
 	case errors.Is(err, service.ErrAPIKeyRevoked):

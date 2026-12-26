@@ -198,6 +198,14 @@ definitions:
           $ref: '#/definitions/repository.AgentTool'
         type: array
     type: object
+  api.CreateDeviceRequest:
+    properties:
+      device_id:
+        type: string
+      name:
+        example: MacBook-Pro.local
+        type: string
+    type: object
   api.CreateGroupRequest:
     properties:
       name:
@@ -400,6 +408,24 @@ definitions:
         type: string
       username:
         example: boss
+        type: string
+    type: object
+  api.DeviceDTO:
+    properties:
+      created_at:
+        type: string
+      device_id:
+        example: 9f8e7d6c-5b4a-4321-8fed-cba987654321
+        type: string
+      id:
+        example: 7a1b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d
+        type: string
+      last_seen_at:
+        type: string
+      name:
+        example: MacBook-Pro.local
+        type: string
+      updated_at:
         type: string
     type: object
   api.ForgotPasswordRequest:
@@ -1013,6 +1039,12 @@ definitions:
         items:
           $ref: '#/definitions/repository.AgentTool'
         type: array
+    type: object
+  api.UpdateDeviceRequest:
+    properties:
+      name:
+        example: MacBook-Pro.local
+        type: string
     type: object
   api.UpdateGroupRequest:
     properties:
@@ -2256,6 +2288,196 @@ paths:
       summary: Chat through a stored provider, addressed by path
       tags:
       - chat
+  /devices:
+    get:
+      description: 'Returns every device of the caller, ordered by creation time.
+        Not paginated: it is one account''s own device list.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/api.DeviceDTO'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List devices
+      tags:
+      - devices
+    post:
+      consumes:
+      - application/json
+      description: Registers the caller's device under the uuid it carries. A repeat
+        of the same device_id for the same user answers 200 with the stored device
+        instead of an error. A new device answers 201 with a Location header.
+      parameters:
+      - description: Device to register
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/api.CreateDeviceRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.DeviceDTO'
+        "201":
+          description: Created
+          headers:
+            Location:
+              description: URL of the device
+              type: string
+          schema:
+            $ref: '#/definitions/api.DeviceDTO'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Register a device
+      tags:
+      - devices
+  /devices/{uuid}:
+    delete:
+      description: Hard delete of one of the caller's devices, addressed by its device_id.
+        Another user's device is reported as 404.
+      parameters:
+      - description: Device ID
+        format: uuid
+        in: path
+        name: uuid
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Delete a device
+      tags:
+      - devices
+    get:
+      description: Returns one of the caller's devices, addressed by its device_id.
+        Another user's device is reported as 404.
+      parameters:
+      - description: Device ID
+        format: uuid
+        in: path
+        name: uuid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.DeviceDTO'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get a device
+      tags:
+      - devices
+    patch:
+      consumes:
+      - application/json
+      description: Sets the display name of one of the caller's devices, addressed
+        by its device_id. Another user's device is reported as 404.
+      parameters:
+      - description: Device ID
+        format: uuid
+        in: path
+        name: uuid
+        required: true
+        type: string
+      - description: New name
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/api.UpdateDeviceRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.DeviceDTO'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Rename a device
+      tags:
+      - devices
   /groups:
     get:
       description: Requires a bearer token. Returns groups only, never their members.
@@ -5368,6 +5590,8 @@ tags:
   name: sops
 - description: Todo items owned by the authenticated user.
   name: todos
+- description: Devices registered by the authenticated user.
+  name: devices
 - description: 'The skill marketplace: uploaded zips every user installs from.'
   name: skills
 - description: Model calls proxied through a stored provider, so that the provider

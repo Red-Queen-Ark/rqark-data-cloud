@@ -80,6 +80,9 @@ var (
 	// ErrAgentPublicForbidden is returned when a caller that is not a
 	// superuser tries to share one of its agents.
 	ErrAgentPublicForbidden = errors.New("service: only a superuser can share an agent")
+	// ErrDeviceTaken is returned when a write would duplicate a device for the
+	// same user.
+	ErrDeviceTaken = errors.New("service: device already registered")
 )
 
 // uniqueViolation is the PostgreSQL SQLSTATE for a unique index violation.
@@ -133,6 +136,8 @@ func mapWriteError(err error) error {
 		return ErrProjectNameTaken
 	case "idx_projects_user_id_project_path":
 		return ErrProjectPathTaken
+	case "idx_devices_user_id_device_id":
+		return ErrDeviceTaken
 	case "sessions_pkey":
 		return ErrSessionConflict
 	default:
