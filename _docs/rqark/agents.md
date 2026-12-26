@@ -60,7 +60,7 @@ GET / POST / PUT 回應即 `agents` row 減 `user_id`，另加 `id`、`created_a
 - **un-share 會清走其他人嘅默認** —— 擁有者將 `is_public` 由 `true` 改返 `false` 時，**其他用戶**指向呢個 agent 嘅 `agent_defaults` 行即時刪走，唔會留住一個指向「而家睇唔到嘅 agent」嘅默認。擁有者自己嘅默認行留住。
 - 回應嘅 DTO 多咗 `is_public`（係唔係公用）同 `owned`（係唔係呼叫者自己嘅，即係改唔改得），仍然唔含 `user_id`。
 - **公用 agent 唔改變 `(user_id, name)` unique 嘅範圍** —— 同名檢查照樣只喺擁有者自己嘅 agent 之間做。公用 agent 嘅 `name` 淨係喺佢擁有者度唯一，所以一個用戶可能同時見到自己嘅同名 agent 同一個公用嘅同名 agent。
-- **`prompts` / `tools` 係 opaque** —— cloud 唔解讀、唔驗證 `name`，`params` 嘅形狀由 rqark-core 嘅 prompt / tool class 決定（例如 `DateTimePrompt.timezone_name`、`CharacterPrompt.identity`、`SubAgent.params.prompts`）。cloud 唔維護呢份清單，避免同 rqark-core 版本綁死：core 加 prompt / tool 唔使改 cloud schema。
+- **`prompts` / `tools` 係 opaque** —— cloud 唔解讀、唔驗證 `name`，`params` 嘅形狀由 rqark-core 嘅 prompt / tool class 決定（例如 `DateTimePrompt.timezone_name`、`CharacterPrompt.persona`、`SubAgent.params.prompts`）。cloud 唔維護呢份清單，避免同 rqark-core 版本綁死：core 加 prompt / tool 唔使改 cloud schema。
 - **`tools` 嘅 `params` 可能帶憑證** —— `Gitea` / `GitHub` / `GitLab` 嘅 `params` 有 `token` / `username` / `base_url`。同 `providers.api_key` 一樣，讀寫一律只限擁有者。
 - **冇內容嘅 `params` 唔存** —— 對應 app `_without_empty_params`，所以無參數嘅 item 寫 `{ "name": "WebFetch" }`，唔會出 `"params": {}`。
 - **次序** —— `prompts` 次序唔重要（`AgentCore._get_system_prompts` 會按 `BasePrompt.priority` 由細到大排），`tools` 次序保留（`AgentCore` 順序 iterate 出 tool schema 同 tool prompt）。
