@@ -90,6 +90,25 @@ func TestCreateDeviceIsIdempotentForTheSameUser(t *testing.T) {
 	}
 }
 
+func TestCreateDeviceRefusesTheUserIdAsADeviceID(t *testing.T) {
+	db := testDeviceDatabase(t)
+	owner := testDeviceOwner(t, db)
+
+	_, _, err := CreateDevice(context.Background(), owner.ID, CreateDeviceInput{DeviceID: &owner.ID, Name: "agent cloud"})
+	var validation *ValidationError
+	if !errors.As(err, &validation) {
+		t.Fatalf("err = %v, want a ValidationError", err)
+	}
+
+	devices, err := ListDevices(context.Background(), owner.ID)
+	if err != nil {
+		t.Fatalf("ListDevices: %v", err)
+	}
+	if len(devices) != 0 {
+		t.Errorf("stored %d devices for a reserved device_id, want 0", len(devices))
+	}
+}
+
 func TestCreateDeviceRejectsALongName(t *testing.T) {
 	db := testDeviceDatabase(t)
 	owner := testDeviceOwner(t, db)

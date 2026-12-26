@@ -60,6 +60,21 @@ func CurrentDevice(c *gin.Context) (uuid.UUID, bool) {
 	return id, true
 }
 
+// IsAgentCloud reports whether the request came from the agent cloud. The
+// agent cloud sends its user's id as the device id, and no other client can
+// register or hold that id: POST /api/devices refuses it.
+func IsAgentCloud(c *gin.Context) bool {
+	deviceID, ok := CurrentDevice(c)
+	if !ok {
+		return false
+	}
+	user, ok := CurrentUser(c)
+	if !ok {
+		return false
+	}
+	return deviceID == user.ID
+}
+
 func deviceIDFromHeader(header string) (uuid.UUID, bool) {
 	if header == "" {
 		return uuid.Nil, false

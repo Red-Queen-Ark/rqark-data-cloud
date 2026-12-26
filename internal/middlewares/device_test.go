@@ -78,6 +78,31 @@ func TestDeviceMiddlewareIgnoresMissingOrInvalidHeader(t *testing.T) {
 	}
 }
 
+func TestIsAgentCloudRequiresTheUsersOwnID(t *testing.T) {
+	user := testUser()
+	var seen bool
+	r := deviceRouter(user, nil, func(c *gin.Context) {
+		seen = IsAgentCloud(c)
+		c.Status(http.StatusOK)
+	})
+	raw := token(t, user, time.Minute)
+
+	deviceRequest(r, raw, user.ID.String())
+	if !seen {
+		t.Error("a request naming the user id as its device was not reported as the agent cloud")
+	}
+
+	deviceRequest(r, raw, uuid.New().String())
+	if seen {
+		t.Error("a request naming another device was reported as the agent cloud")
+	}
+
+	deviceRequest(r, raw, "")
+	if seen {
+		t.Error("a request with no device header was reported as the agent cloud")
+	}
+}
+
 func TestDeviceMiddlewareDropsRecordErrors(t *testing.T) {
 	user := testUser()
 	record := func(context.Context, uuid.UUID, uuid.UUID) error {
