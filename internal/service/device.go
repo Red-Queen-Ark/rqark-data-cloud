@@ -46,6 +46,9 @@ func CreateDevice(ctx context.Context, userID uuid.UUID, in CreateDeviceInput) (
 	if in.DeviceID != nil {
 		deviceID = *in.DeviceID
 	}
+	if deviceID == userID {
+		return nil, false, &ValidationError{Message: "device_id is reserved for the agent cloud."}
+	}
 
 	existing, err := repository.GetDeviceByDeviceID(ctx, config.DB, userID, deviceID)
 	if err == nil {
