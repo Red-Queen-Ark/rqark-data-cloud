@@ -22,6 +22,10 @@ const (
 	// ScopeRun is the short-lived token a claimed task run carries. It reaches
 	// one session and nothing else; see the auth middleware for the whitelist.
 	ScopeRun = "run"
+	// ScopeChat is the token a chat turn works with. It is bound to the session
+	// being answered and reaches the routes a turn calls, so a turn outlives the
+	// browser token it started with.
+	ScopeChat = "chat"
 )
 
 // tokenClaims is the wire form of an access token. The registered claims carry
@@ -34,12 +38,12 @@ type tokenClaims struct {
 }
 
 // TokenClaims is a parsed access token: who it names, what it may do, and which
-// run it belongs to when it is a run token.
+// session it is bound to when it is not a user token.
 type TokenClaims struct {
 	UserID uuid.UUID
 	// Scope is the scope the token carries, or ScopeUser when it carries none.
 	Scope string
-	// TaskID and SessionID are set on a run token only.
+	// TaskID is set on a run token only; SessionID on a run or chat token.
 	TaskID    uuid.UUID
 	SessionID uuid.UUID
 }
@@ -65,11 +69,25 @@ func SignRunToken(userID, taskID, sessionID uuid.UUID, secret []byte, ttl time.D
 	}, secret)
 }
 
-// lifetime is the registered half of a token, shared by both signers so the two
-// cannot drift on the subject or the clock.
+// SignChatToken returns the token a chat turn works with: it names the session
+// the turn is answering and reaches only what one turn calls. Signing it here,
+// rather than reusing the token the browser held, is what keeps a turn alive
+// after that token expires and the browser that could renew it is gone.
+func SignChatToken(userID, sessionID uuid.UUID, secret []byte, ttl time.Duration) (string, error) {
+	return sign(tokenClaims{
+		RegisteredClaims: lifetime(userID, ttl),
+		Scope:            ScopeChat,
+		SessionID:        sessionID.String(),
+	}, secret)
+}
+
+// lifetime is the registered half of a token, shared by every signer so they
+// cannot drift on the subject, the clock, or the id that tells two tokens of the
+// same second apart.
 func lifetime(userID uuid.UUID, ttl time.Duration) jwt.RegisteredClaims {
 	now := time.Now().UTC()
 	return jwt.RegisteredClaims{
+		ID:        uuid.NewString(),
 		Subject:   userID.String(),
 		IssuedAt:  jwt.NewNumericDate(now),
 		ExpiresAt: jwt.NewNumericDate(now.Add(ttl)),
@@ -116,18 +134,22 @@ func ParseTokenClaims(raw string, secret []byte) (*TokenClaims, error) {
 		result.Scope = ScopeUser
 	}
 
-	if claims.Scope == ScopeRun {
-		// A run token without both ids names no session, so it could only ever
-		// be rejected later. Refuse it here instead.
-		taskID, err := uuid.Parse(claims.TaskID)
-		if err != nil {
-			return nil, ErrInvalidToken
-		}
+	if claims.Scope == ScopeRun || claims.Scope == ScopeChat {
+		// A scoped token without the session it is bound to names no session, so
+		// it could only ever be rejected later. Refuse it here instead.
 		sessionID, err := uuid.Parse(claims.SessionID)
 		if err != nil {
 			return nil, ErrInvalidToken
 		}
-		result.TaskID, result.SessionID = taskID, sessionID
+		result.SessionID = sessionID
+		if claims.Scope == ScopeChat {
+			return result, nil
+		}
+		taskID, err := uuid.Parse(claims.TaskID)
+		if err != nil {
+			return nil, ErrInvalidToken
+		}
+		result.TaskID = taskID
 	}
 
 	return result, nil

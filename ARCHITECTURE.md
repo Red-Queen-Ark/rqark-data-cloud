@@ -97,7 +97,7 @@ API conventions (from `AGENTS.md`): user-owned collections (`agents`, `providers
 
 ### 3.2 Auth & Middleware (`internal/middlewares`, `internal/utils`)
 
-- **Description**: `Auth` verifies a JWT bearer access token and loads the user; `AuthOrAPIKey` accepts either an access token or an `rqark-` prefixed API key. `RequireSuperuser` gates admin routes. `InternalToken` compares `X-Internal-Token` in constant time and rejects every call if `INTERNAL_TOKEN` is empty. Run-scoped tokens (`scope: run`) are limited to their own session via an explicit route whitelist (`runScopeRoutes`, `runScopeUnboundRoutes`).
+- **Description**: `Auth` verifies a JWT bearer access token and loads the user; `AuthOrAPIKey` accepts either an access token or an `rqark-` prefixed API key. `RequireSuperuser` gates admin routes. `InternalToken` compares `X-Internal-Token` in constant time and rejects every call if `INTERNAL_TOKEN` is empty. Run-scoped tokens (`scope: run`) and chat-scoped tokens (`scope: chat`) are limited to their own session via an explicit route whitelist (`runScopeRoutes`, `runScopeUnboundRoutes`, `chatScopeRoutes`, `chatScopeSessionRoutes`).
 - **Technologies**: Go, `github.com/golang-jwt/jwt/v5` (HS256), `crypto/subtle`.
 - **Deployment**: In-process gin middleware.
 
@@ -187,7 +187,7 @@ Connection: DSN built from `POSTGRES_*`, `TimeZone=UTC`, `sslmode=disable` (as c
 
 ### Authentication
 - **Access tokens**: JWT HS256 signed with `SECRET_KEY`, subject = user UUID, expiry required; lifetime 60 minutes. Verified by `middlewares.Auth` / `AuthOrAPIKey`. A token for an inactive or missing user is rejected with 401.
-- **Token scopes**: `user` (default, absent claim reads as user) and `run` (carries `task_id` and `session_id`, short-lived, restricted by route whitelist to its own session's `GET/PUT /api/sessions/:uuid`, `GET /api/sessions/:uuid/messages`, and `POST /api/chat/:uuid/chat/completions`).
+- **Token scopes**: `user` (default, absent claim reads as user), `run` (carries `task_id` and `session_id`, short-lived, restricted by route whitelist to its own session's `GET/PUT /api/sessions/:uuid`, `GET /api/sessions/:uuid/messages`, and `POST /api/chat/:uuid/chat/completions`), and `chat` (carries `session_id`, lifetime `CHAT_TOKEN_TTL` default 3600s, restricted to the session's own `GET/PUT /api/sessions/:uuid` and `GET /api/sessions/:uuid/messages` plus the turn's shared reads and writes: agents, providers, sops, user-config, memory, todos, tasks, `GET /api/projects/:uuid`, `POST /api/sessions` and `POST /api/chat/:uuid/chat/completions`). The agent cloud mints a chat token through `POST /api/internal/chat/tokens` when a turn is refused, so a turn no longer depends on a browser staying open to renew the user's token.
 - **Refresh tokens**: opaque random tokens, only their SHA-256 hash stored as a Redis key; single-use (`GETDEL`); TTL 720h; rotated on refresh; re-check `is_active`.
 - **API keys**: `rqark-` prefixed, 32 bytes of CSPRNG entropy (base64url), returned once in clear, stored only as HMAC-SHA256 under `SECRET_KEY` with a domain separator; only a 12-character display prefix is kept in clear. May carry an expiry (`expires_at`) and can be revoked (revocation is permanent).
 - **Password reset**: opaque token, SHA-256 hash in Redis (1h TTL), at most one active token per user; unknown/inactive accounts are a no-op.
@@ -260,6 +260,7 @@ Read once at startup from process environment, falling back to `.env` via `godot
 | HS256 | HMAC-SHA256 JWT signing algorithm |
 | API key | `rqark-` prefixed user credential, stored only as an HMAC hash |
 | Run token | Short-lived JWT (scope `run`) bound to one task, session and run |
+| Chat token | JWT (scope `chat`) bound to one session, used by the agent cloud to run a turn without the user's browser token |
 | SOP | Standard Operating Procedure |
 | Service layer | `internal/service` - where rules and authorization decisions live |
 | Repository layer | `internal/repository` - GORM models and queries |

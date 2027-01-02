@@ -54,6 +54,11 @@ var (
 	// TaskRunTokenBuffer is added to TaskRunTimeout to size the run token, so the
 	// token outlives the run it was issued for.
 	TaskRunTokenBuffer time.Duration
+	// ChatTokenTTL is the lifetime of a chat-scoped token: long enough for one
+	// turn to run its whole allowance, short enough that a leaked one expires.
+	// The agent cloud asks for a fresh one when a turn is refused, so the token
+	// does not have to cover a whole conversation.
+	ChatTokenTTL time.Duration
 	// SkillsPath is the directory the marketplace archives are written to. It is
 	// resolved against the server's working directory, so a relative default
 	// lands where the image's WORKDIR points and the compose volume can mount
@@ -94,6 +99,7 @@ func init() {
 	// The stale sweep runs on the same clock as the run timeout, so a run is only
 	// swept once it has had its whole allowance plus a grace period.
 	TaskRunStaleAfter = GetEnvDuration("TASK_RUN_STALE_AFTER", TaskRunTimeout+TaskRunTokenBuffer)
+	ChatTokenTTL = GetEnvDuration("CHAT_TOKEN_TTL", 3600*time.Second)
 
 	SkillsPath = absolutePath(GetEnv("SKILLS_PATH", ".rqark/cloud/skills"))
 }

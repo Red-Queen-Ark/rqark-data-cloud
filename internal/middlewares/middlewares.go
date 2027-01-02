@@ -126,6 +126,63 @@ var runScopeUnboundRoutes = map[string]bool{
 	"POST /api/chat/:uuid/chat/completions": true,
 }
 
+// chatScopeRoutes is the surface a chat-scoped token may reach. A turn reads the
+// agent, the provider, the session and its SOPs, writes the session back on
+// every iteration, and may read or write the user's memory and their todos and
+// tasks through tools. The session routes are bound to the token's own session;
+// everything else is the user's own data, which a turn already acts on.
+var chatScopeRoutes = map[string]bool{
+	"GET /api/agents":                       true,
+	"GET /api/providers":                    true,
+	"GET /api/sops":                         true,
+	"GET /api/user-config":                  true,
+	"GET /api/memory/state":                 true,
+	"PUT /api/memory/state":                 true,
+	"POST /api/memory":                      true,
+	"POST /api/memory/search":               true,
+	"POST /api/memory/prompt":               true,
+	"POST /api/sessions":                    true,
+	"GET /api/sessions/:uuid":               true,
+	"PUT /api/sessions/:uuid":               true,
+	"GET /api/sessions/:uuid/messages":      true,
+	"GET /api/projects/:uuid":               true,
+	"GET /api/todos":                        true,
+	"POST /api/todos":                       true,
+	"GET /api/todos/:uuid":                  true,
+	"PUT /api/todos/:uuid":                  true,
+	"DELETE /api/todos/:uuid":               true,
+	"GET /api/tasks":                        true,
+	"POST /api/tasks":                       true,
+	"GET /api/tasks/:uuid":                  true,
+	"PUT /api/tasks/:uuid":                  true,
+	"DELETE /api/tasks/:uuid":               true,
+	"POST /api/tasks/:uuid/run":             true,
+	"POST /api/chat/:uuid/chat/completions": true,
+}
+
+// chatScopeSessionRoutes is the part of the chat surface that is bound to the
+// session the token names; the rest of the whitelist names the user's own data.
+var chatScopeSessionRoutes = map[string]bool{
+	"GET /api/sessions/:uuid":          true,
+	"PUT /api/sessions/:uuid":          true,
+	"GET /api/sessions/:uuid/messages": true,
+}
+
+// chatScopeAllows reports whether a chat token bound to sessionID may make this
+// call. The session it may touch is its own, except for creating one: a turn
+// that finds no stored session writes it, and the id it writes is the one the
+// token names.
+func chatScopeAllows(c *gin.Context, sessionID uuid.UUID) bool {
+	route := c.Request.Method + " " + c.FullPath()
+	if !chatScopeRoutes[route] {
+		return false
+	}
+	if chatScopeSessionRoutes[route] {
+		return c.Param("uuid") == sessionID.String()
+	}
+	return true
+}
+
 // runScopeAllows reports whether a run token bound to sessionID may make this
 // call. The only session it may touch is its own: a run writes the transcript of
 // the run it belongs to and reads nothing else.
@@ -179,6 +236,14 @@ func authenticateAccessToken(c *gin.Context, raw string, secret []byte, load Use
 
 	if claims.Scope == utils.ScopeRun {
 		if !runScopeAllows(c, claims.SessionID) {
+			utils.Abort(c, utils.Forbidden, "This token cannot be used here.")
+			return nil, nil, false
+		}
+		return user, claims, true
+	}
+
+	if claims.Scope == utils.ScopeChat {
+		if !chatScopeAllows(c, claims.SessionID) {
 			utils.Abort(c, utils.Forbidden, "This token cannot be used here.")
 			return nil, nil, false
 		}

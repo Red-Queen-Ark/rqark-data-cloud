@@ -257,4 +257,5 @@ func Router(r *gin.Engine, internalToken string) {
 	routes := r.Group("/api/internal", middlewares.InternalToken(internalToken))
 	routes.POST("/tasks/claim", Claim)
 	routes.PATCH("/tasks/:task_uuid/runs/:run_uuid", Finalize)
+	routes.POST("/chat/tokens", ChatToken)
 }
